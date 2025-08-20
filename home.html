@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Budget & Expenses Tracker</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+        background: #f9f9f9;
+      }
+      h1,
+      h2 {
+        color: #333;
+      }
+      .container {
+        max-width: 700px;
+        margin: auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      }
+      form {
+        margin-bottom: 20px;
+      }
+      input,
+      select,
+      button {
+        padding: 8px;
+        margin: 5px 0;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        background: teal;
+        color: white;
+        border: none;
+        cursor: pointer;
+        border-radius: 4px;
+      }
+      button:hover {
+        background: darkslategray;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        background: #f1f1f1;
+        margin: 5px 0;
+        padding: 10px;
+        border-radius: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .summary {
+        margin-top: 20px;
+        padding: 10px;
+        background: #e8f5e9;
+        border: 1px solid #c8e6c9;
+        border-radius: 4px;
+      }
+      .monthly {
+        margin-top: 20px;
+        padding: 10px;
+        background: #e3f2fd;
+        border: 1px solid #90caf9;
+        border-radius: 4px;
+      }
+    </style>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <h1>Budget & Expenses Tracker</h1>
+
+      <h2>Set Total Income</h2>
+      <form id="incomeForm">
+        <input
+          type="number"
+          id="totalIncomeInput"
+          placeholder="Enter your total income"
+          required
+        />
+        <button type="submit">Set Income</button>
+      </form>
+
+      <h2>Add Transaction</h2>
+      <form id="txnForm">
+        <input
+          type="number"
+          id="amount"
+          placeholder="Transaction amount"
+          required
+        />
+        <select id="category">
+          <option value="Food">Food</option>
+          <option value="Transport">Transport</option>
+          <option value="Rent">Rent</option>
+          <option value="Misc">Misc</option>
+        </select>
+        <input type="month" id="month" required />
+        <button type="submit">Add Transaction</button>
+      </form>
+
+      <h2>Transactions</h2>
+      <ul id="txnList"></ul>
+
+      <div class="summary">
+        <p><strong>Total Income:</strong> $<span id="income">0</span></p>
+        <p><strong>Total Expenses:</strong> $<span id="expenses">0</span></p>
+        <p><strong>Balance:</strong> $<span id="balance">0</span></p>
+      </div>
+
+      <div class="monthly">
+        <h2>Monthly Expense Comparison</h2>
+        <ul id="monthlySummary"></ul>
+      </div>
+    </div>
+
+    <script>
+      const incomeForm = document.getElementById("incomeForm");
+      const totalIncomeInput = document.getElementById("totalIncomeInput");
+      const txnForm = document.getElementById("txnForm");
+      const txnList = document.getElementById("txnList");
+      const incomeEl = document.getElementById("income");
+      const expensesEl = document.getElementById("expenses");
+      const balanceEl = document.getElementById("balance");
+      const monthlySummaryEl = document.getElementById("monthlySummary");
+
+      let totalIncome = 0;
+      let transactions = [];
+
+      if ("Notification" in window && Notification.permission !== "granted") {
+        Notification.requestPermission();
+      }
+
+      function notifyUser(message) {
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("Budget Tracker", { body: message });
+        } else {
+          alert(message);
+        }
+      }
+
+      function updateSummary() {
+        let expenses = 0;
+        transactions.forEach((t) => (expenses += Math.abs(t.amount)));
+        incomeEl.textContent = totalIncome.toFixed(2);
+        expensesEl.textContent = expenses.toFixed(2);
+        const balance = totalIncome - expenses;
+        balanceEl.textContent = balance.toFixed(2);
+        return { expenses, balance };
+      }
+
+      function updateMonthlySummary() {
+        const monthly = {};
+        transactions.forEach((t) => {
+          if (!monthly[t.month]) monthly[t.month] = 0;
+          monthly[t.month] += Math.abs(t.amount);
+        });
+
+        monthlySummaryEl.innerHTML = "";
+        let maxMonth = null,
+          maxExpense = 0;
+        for (const [month, exp] of Object.entries(monthly)) {
+          if (exp > maxExpense) {
+            maxExpense = exp;
+            maxMonth = month;
+          }
+          const li = document.createElement("li");
+          li.textContent = `${month}: $${exp.toFixed(2)}`;
+          monthlySummaryEl.appendChild(li);
+        }
+
+        if (maxMonth) {
+          const li = document.createElement("li");
+          li.style.fontWeight = "bold";
+          li.textContent = `Highest spending month: ${maxMonth} ($${maxExpense.toFixed(
+            2
+          )})`;
+          monthlySummaryEl.appendChild(li);
+        }
+      }
+
+      function renderTransactions() {
+        txnList.innerHTML = "";
+        transactions.forEach((t, index) => {
+          const li = document.createElement("li");
+          li.textContent = `${t.category}: $${t.amount.toFixed(2)} (${
+            t.month
+          })`;
+          const delBtn = document.createElement("button");
+          delBtn.textContent = "X";
+          delBtn.style.background = "red";
+          delBtn.onclick = () => {
+            transactions.splice(index, 1);
+            renderTransactions();
+            updateSummary();
+            updateMonthlySummary();
+          };
+          li.appendChild(delBtn);
+          txnList.appendChild(li);
+        });
+        updateSummary();
+        updateMonthlySummary();
+      }
+
+      incomeForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        totalIncome = parseFloat(totalIncomeInput.value) || 0;
+        updateSummary();
+        notifyUser(`Total income set: $${totalIncome.toFixed(2)}`);
+        incomeForm.reset();
+      });
+
+      txnForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById("amount").value);
+        const category = document.getElementById("category").value;
+        const month = document.getElementById("month").value;
+        if (!isNaN(amount) && amount > 0) {
+          transactions.push({ amount, category, month });
+          renderTransactions();
+          const summary = updateSummary();
+          notifyUser(
+            `New expense: ${category} $${amount.toFixed(
+              2
+            )} | Balance: $${summary.balance.toFixed(2)}`
+          );
+          txnForm.reset();
+        }
+      });
+    </script>
+  </body>
+</html>
